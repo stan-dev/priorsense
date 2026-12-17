@@ -50,3 +50,34 @@ test_that("powerscale functions work for CmdStanFit", {
     "powerscaled_sensitivity_summary"
   )
 })
+
+test_that("powerscale_sensitivity uses custom names for CmdStanFit", {
+  skip_on_cran()
+  model_code <- gsub("lprior", "my_lprior", normal_example$model_code)
+  model_code <- gsub("log_lik", "my_log_lik", model_code)
+  cs <- cmdstanr::cmdstan_model(
+    stan_file = cmdstanr::write_stan_file(model_code)
+  )
+
+  cfit <- cs$sample(
+    data = normal_example$data,
+    refresh = 0,
+    seed = 123,
+    iter_sampling = 250,
+    iter_warmup = 250,
+    chains = 1
+  )
+
+  expect_equal(
+    powerscale_sensitivity(
+      x = cfit,
+      log_prior_name = "my_lprior",
+      log_lik_name = "my_log_lik"
+    ),
+    powerscale_sensitivity(
+      x = cfit$draws(format = "draws_df"),
+      log_prior_name = "my_lprior",
+      log_lik_name = "my_log_lik"
+    )
+  )
+})
