@@ -225,7 +225,7 @@ powerscale_sensitivity.priorsense_data <- function(
 ##' @rdname powerscale-sensitivity
 ##' @export
 powerscale_sensitivity.CmdStanFit <- function(x, ...) {
-  psd <- create_priorsense_data.CmdStanFit(x)
+  psd <- create_priorsense_data.CmdStanFit(x, ...)
 
   powerscale_sensitivity.priorsense_data(
     psd,
