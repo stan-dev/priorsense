@@ -1,7 +1,7 @@
 priorsense 1.4.0.9000
 ---
 + fix `predictions_as_draws()` not working for multivariate models, thanks to @Sandhu-SS
-+ fix `powerscale_sensitivity()` ignoring `log_prior_name` and `log_lik_name` for `CmdStanFit` objects
++ fix `powerscale_sensitivity()` ignoring `log_prior_name` and `log_lik_name` for `CmdStanFit` objects, thanks to @soujasK
 
 
 priorsense 1.4.0
