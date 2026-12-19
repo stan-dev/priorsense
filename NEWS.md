@@ -1,5 +1,6 @@
 priorsense 1.4.0
 ---
++ `powerscale_plot_dens()` can draw the priors behind the densities with the new `prior` argument (#124)
 + `priorsense` is now an official Stan package, and links to pages and repositories have been updated
 + Plot help text now prints to the console rather than on the plot
 + `powerscale_plot_quantities()` now highlights the line segment closer to 1 when k-hat is high

@@ -23,6 +23,22 @@
 ##'   length 2 for `powerscale_plot_quantities` with order low Pareto
 ##'   k, high Pareto k. If `NULL` the defaults will be used.
 ##' @param colours Alias of `colors`.
+##' @param intervals Numeric vector of interval widths for the
+##'   point intervals drawn under the densities in
+##'   `powerscale_plot_dens`. If `NULL`, no intervals are drawn.
+##' @param trim Optional number between 0 and 1. If given, the x-axis
+##'   of each variable in `powerscale_plot_dens` is limited to the
+##'   central `trim` interval of the base posterior draws.
+##' @param prior Optional data frame of priors to draw behind the
+##'   densities in `powerscale_plot_dens`. It needs a `variable` column
+##'   of variable names and a `prior` column of either strings such as
+##'   `"normal(0, 1)"` (read with [ggdist::parse_dist()]) or
+##'   `distributional` objects. Each prior is scaled to the same height
+##'   as the posterior densities and drawn over the x-axis range set by
+##'   the posterior. Only continuous priors are drawn: rows with a flat
+##'   prior (`""`), a discrete prior or invalid parameters are skipped
+##'   with a warning, and names that are not distributions give an
+##'   error. Default is `NULL` (no prior).
 ##' @param facet_rows Character defining the rows of the plot facets,
 ##'   either "variable" or "component". Default is "variable".
 ##' @param variables_per_page Number specifying the maximum number of

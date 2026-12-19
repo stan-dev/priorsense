@@ -3,6 +3,7 @@
 \name{powerscale-plots}
 \alias{powerscale-plots}
 \alias{powerscale_plot_dens}
+\alias{powerscale_plot_dens.powerscaled_sequence}
 \alias{powerscale_plot_ecdf}
 \alias{powerscale_plot_ecdf.powerscaled_sequence}
 \alias{powerscale_plot_quantities}
@@ -11,6 +12,22 @@
 \title{Diagnostic plots for power-scaling sensitivity}
 \usage{
 powerscale_plot_dens(x, ...)
+
+\method{powerscale_plot_dens}{powerscaled_sequence}(
+  x,
+  variable = NULL,
+  variables = NULL,
+  resample = FALSE,
+  intervals = c(0.5, 0.8, 0.95),
+  trim = NULL,
+  prior = NULL,
+  facet_rows = "component",
+  help_text = getOption("priorsense.plot_help_text", TRUE),
+  colors = NULL,
+  colours = NULL,
+  variables_per_page = getOption("priorsense.plot_variables_per_page", 6),
+  ...
+)
 
 powerscale_plot_ecdf(x, ...)
 
@@ -64,8 +81,24 @@ of class \code{powerscaled_sequence}.}
 \item{resample}{Logical; Indicate whether or not draws should be
 resampled based on calculated importance weights.}
 
-\item{length}{Numeric specifying how many alpha values should be
-used. Ignored of the object is of class \code{powerscaled_sequence}.}
+\item{intervals}{Numeric vector of interval widths for the
+point intervals drawn under the densities in
+\code{powerscale_plot_dens}. If \code{NULL}, no intervals are drawn.}
+
+\item{trim}{Optional number between 0 and 1. If given, the x-axis
+of each variable in \code{powerscale_plot_dens} is limited to the
+central \code{trim} interval of the base posterior draws.}
+
+\item{prior}{Optional data frame of priors to draw behind the
+densities in \code{powerscale_plot_dens}. It needs a \code{variable} column
+of variable names and a \code{prior} column of either strings such as
+\code{"normal(0, 1)"} (read with \code{\link[ggdist:parse_dist]{ggdist::parse_dist()}}) or
+\code{distributional} objects. Each prior is scaled to the same height
+as the posterior densities and drawn over the x-axis range set by
+the posterior. Only continuous priors are drawn: rows with a flat
+prior (\code{""}), a discrete prior or invalid parameters are skipped
+with a warning, and names that are not distributions give an
+error. Default is \code{NULL} (no prior).}
 
 \item{facet_rows}{Character defining the rows of the plot facets,
 either "variable" or "component". Default is "variable".}
@@ -86,6 +119,9 @@ k, high Pareto k. If \code{NULL} the defaults will be used.}
 \item{variables_per_page}{Number specifying the maximum number of
 variables to show on each page of the plot. Default is 6. If
 \code{NULL} or \code{Inf}, all variables will be plotted on the same page.}
+
+\item{length}{Numeric specifying how many alpha values should be
+used. Ignored of the object is of class \code{powerscaled_sequence}.}
 
 \item{quantity}{A character vector specifying one or several
 quantities to plot. Options are "mean", "median", "sd", "mad",
