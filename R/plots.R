@@ -278,6 +278,7 @@ powerscale_plot_dens.default <-
     resample = FALSE,
     intervals = c(0.5, 0.8, 0.95),
     trim = NULL,
+    prior = NULL,
     facet_rows = "component",
     help_text = getOption("priorsense.plot_help_text", TRUE),
     colors = NULL,
@@ -294,6 +295,7 @@ powerscale_plot_dens.default <-
       resample = resample,
       intervals = intervals,
       trim = trim,
+      prior = prior,
       facet_rows = facet_rows,
       help_text = help_text,
       colors = colors,
@@ -302,6 +304,7 @@ powerscale_plot_dens.default <-
     )
   }
 
+##' @rdname powerscale-plots
 ##' @export
 powerscale_plot_dens.powerscaled_sequence <-
   function(
@@ -311,6 +314,7 @@ powerscale_plot_dens.powerscaled_sequence <-
     resample = FALSE,
     intervals = c(0.5, 0.8, 0.95),
     trim = NULL,
+    prior = NULL,
     facet_rows = "component",
     help_text = getOption("priorsense.plot_help_text", TRUE),
     colors = NULL,
@@ -360,6 +364,10 @@ powerscale_plot_dens.powerscaled_sequence <-
 
     if (is.null(colors)) {
       colors <- default_priorsense_colors()[1:3]
+    }
+
+    if (!is.null(prior)) {
+      prior <- check_plot_prior(prior, posterior::variables(x$base_draws))
     }
 
     if (is.null(variable)) {
@@ -523,6 +531,10 @@ powerscale_plot_dens.powerscaled_sequence <-
         }
       }
 
+      if (!is.null(prior)) {
+        plot <- add_prior_slab(plot, prior)
+      }
+
       plots[[i]] <- plot
     }
 
@@ -534,6 +546,164 @@ powerscale_plot_dens.powerscaled_sequence <-
 
     return(plots)
   }
+
+##' Check the prior argument of powerscale_plot_dens
+##'
+##' @param prior data frame with columns `variable` and `prior`
+##' @param all_variables names of all variables in the draws
+##' @return data frame with columns `variable` and `prior`, where
+##'   `prior` holds distributional objects, or NULL if no prior can be
+##'   drawn
+##' @keywords internal
+##' @noRd
+check_plot_prior <- function(prior, all_variables) {
+  checkmate::assert_data_frame(prior)
+  checkmate::assert_names(names(prior), must.include = c("variable", "prior"))
+  prior_variable <- as.character(prior$variable)
+  checkmate::assert_character(
+    prior_variable,
+    any.missing = FALSE,
+    unique = TRUE,
+    .var.name = "prior$variable"
+  )
+
+  unknown <- setdiff(prior_variable, all_variables)
+  if (length(unknown) > 0) {
+    stop(
+      "`prior` has variables that are not in the draws: ",
+      toString(unknown),
+      call. = FALSE
+    )
+  }
+
+  dist <- prior$prior
+  if (!inherits(dist, "distribution")) {
+    dist <- as.character(dist)
+    flat <- is.na(dist) | trimws(dist) == ""
+    if (any(flat)) {
+      warning(
+        "No prior density drawn for variables with a flat prior: ",
+        toString(prior_variable[flat]),
+        call. = FALSE
+      )
+    }
+    prior_variable <- prior_variable[!flat]
+    dist <- dist[!flat]
+    if (length(dist) == 0) {
+      return(NULL)
+    }
+    dist <- ggdist::parse_dist(dist)$.dist_obj
+  }
+
+  # one density evaluation finds names that are not distributions (an
+  # error) and discrete distributions (a warning at a non-integer x)
+  status <- vapply(
+    seq_along(dist),
+    function(i) prior_density_status(dist[i]),
+    character(1)
+  )
+  if (any(status == "error")) {
+    stop(
+      "`prior` has distributions that could not be read: ",
+      toString(format(dist[status == "error"])),
+      call. = FALSE
+    )
+  }
+  if (any(status == "warning")) {
+    warning(
+      "No prior density drawn for variables with a discrete or ",
+      "invalid prior: ",
+      toString(prior_variable[status == "warning"]),
+      call. = FALSE
+    )
+  }
+  keep <- status == "ok"
+  if (!any(keep)) {
+    return(NULL)
+  }
+
+  out <- data.frame(variable = prior_variable[keep])
+  out$prior <- dist[keep]
+  return(out)
+}
+
+##' Evaluate a prior density once to see whether it can be drawn
+##'
+##' @param dist distributional object of length one
+##' @return "ok", "warning" (for example a discrete distribution) or
+##'   "error" (for example a misspelled distribution name)
+##' @keywords internal
+##' @noRd
+prior_density_status <- function(dist) {
+  tryCatch(
+    {
+      stats::density(dist, at = 0.5)
+      "ok"
+    },
+    warning = function(w) "warning",
+    error = function(e) "error"
+  )
+}
+
+##' Add the prior density behind the power-scaled posterior densities
+##'
+##' The plot is built first so that the prior is evaluated over the
+##' x-axis range of each panel, which keeps the axis limits set by the
+##' posterior. Each prior is scaled to a maximum height of one, as the
+##' posterior densities are.
+##'
+##' @param plot ggplot object from powerscale_plot_dens
+##' @param prior data frame from check_plot_prior
+##' @param n_points number of points at which the prior is evaluated
+##' @return ggplot object with the prior as its first layer
+##' @keywords internal
+##' @noRd
+add_prior_slab <- function(plot, prior, n_points = 200) {
+  built <- ggplot2::ggplot_build(plot)
+  panels <- built$layout$layout
+
+  slabs <- lapply(seq_len(nrow(panels)), function(k) {
+    dist <- prior$prior[prior$variable == as.character(panels$variable[k])]
+    if (length(dist) == 0) {
+      return(NULL)
+    }
+    limits <- built$layout$panel_scales_x[[k]]$get_limits()
+    x <- seq(limits[1], limits[2], length.out = n_points)
+    dens <- unlist(stats::density(dist, at = x))
+    keep <- is.finite(dens)
+    if (!any(dens[keep] > 0)) {
+      return(NULL)
+    }
+    data.frame(
+      component = panels$component[k],
+      variable = panels$variable[k],
+      x = x[keep],
+      thickness = dens[keep] / max(dens[keep])
+    )
+  })
+  slab_data <- do.call(rbind, slabs)
+
+  if (is.null(slab_data)) {
+    return(plot)
+  }
+
+  plot <- plot +
+    ggdist::geom_slab(
+      data = slab_data,
+      mapping = ggplot2::aes(x = .data$x, thickness = .data$thickness),
+      inherit.aes = FALSE,
+      fill = "grey70",
+      alpha = 0.5,
+      colour = NA,
+      show.legend = FALSE
+    )
+
+  # draw the prior behind the posterior densities
+  n_layers <- length(plot$layers)
+  plot$layers <- c(plot$layers[n_layers], plot$layers[-n_layers])
+
+  return(plot)
+}
 
 draw_key_path2 <- function(data, params, size) {
   grid::segmentsGrob(
